@@ -11,7 +11,7 @@
 
 * Create a unified CRUD UI to enter, view, update
 * Easily accessible
-* Key information highlighted (Maybe a 'dashboard' with one section for agreements that are about to expire in the coming 3 months?)
+* Key information highlighted (Maybe a 'dashboard' with one section for agreements that are about to expire in the coming 3 months? -> ✅ Reqs say 90 days)
 
 
 
@@ -36,3 +36,29 @@
   * on click on individual CEA, show all recorded details + possible CTAs (contact, update, export); 
   * Upload & manage (agreement) documents
   * Activity stream? (all with timestamp: Added by, Edited, ...)
+
+
+## Plan
+
+1. Set up core app: likely SQLite or libSQL, Svelte or NextJS, TailwindCSS
+2. Write import functionality for CSV to fill DB
+3. Create basic flow & UI: 
+  * Fetch all data (assuming this is not tooo long? If the data gets too much, get the 20 entries that are closest to expiry and then either more on scroll or next page navigation (preferably scroll). To be done later only when necessary; i.e. slow loading or overwhelm or something!)
+  * Card with expiring agreements (90 days)
+  * Table with main columns (probably all of them to begin with, tweak later)
+4. Detail View with all info for one row; editable fields
+5. Add create new & import functionality as button
+6. Write export functionality (export current table, i.e. if users sorted it or filtered it should export exactly as what it looks)
+7. Add 'delete row' functionality
+8. Add filters: Industry, region, status, organiser
+9. Add edit row functionality
+
+Later: 
+1. 'Archive' instead of delete
+2. Edit history
+3. Upload documents
+4. ... polish UI?
+
+Even later:
+5. Automated Notifications to CEA contact person about expiring agreement
+6. User management: I mainly see MY agreements, status of what I've been working on, what next, etc... 
