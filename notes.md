@@ -62,3 +62,9 @@ Later:
 Even later:
 5. Automated Notifications to CEA contact person about expiring agreement
 6. User management: I mainly see MY agreements, status of what I've been working on, what next, etc... 
+
+
+# Decisions & Considerations
+* DB: SQLite slightly more used than libSQL, and enough for now
+* Svelte, because I like it and it's enough for this small project
+* Time: I generally prefer using unix time stamps. Given times are days only - should I convert them to unix time stamps on import, for potentially better handling? Or keep them as date objects (With NZ time zone of course!) ? I think I'll do the latter for now, because it'll be used only in NZ, and converting to timestamp would mean I'd have to make a decision on exactly what time to use (9am, ...)
