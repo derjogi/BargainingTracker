@@ -1,6 +1,5 @@
-import csvParser from "csv-parser";
 import type { RequestHandler } from "./$types";
-import { Readable } from "node:stream";
+import { parseCsvBuffer } from "$lib/server/csv";
 
 export const POST: RequestHandler = async ({ request }) => {
   const formData = await request.formData();
@@ -17,20 +16,7 @@ export const POST: RequestHandler = async ({ request }) => {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const records: Record<string, string>[] = [];
-
-  await new Promise<void>((resolve, reject) => {
-    const stream = csvParser({
-      mapHeaders: ({ header }) => header.trim(),
-      mapValues: ({ value }) => String(value ?? "").trim(),
-    });
-
-    Readable.from([buffer])
-      .pipe(stream)
-      .on("data", (data) => {records.push(data)})
-      .on("end", resolve)
-      .on("error", reject);
-  });
+  const records = await parseCsvBuffer(buffer);
 
   return new Response(JSON.stringify(records), {
     status: 200,

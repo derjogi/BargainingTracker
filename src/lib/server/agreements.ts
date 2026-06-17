@@ -1,5 +1,6 @@
 import type { Agreement, AgreementInput } from "$lib/agreement";
 import { db } from "./db";
+import { todayNZ } from "$lib/agreement";
 
 export interface AgreementFilters {
   industry?: string;
@@ -50,7 +51,7 @@ export function createAgreement(input: AgreementInput): number {
 			(employer, industry, region, expiry_date, status, organiser_name, organiser_email, estimated_members, notes, last_updated)
 		VALUES (@employer, @industry, @region, @expiry_date, @status, @organiser_name, @organiser_email, @estimated_members, @notes, @last_updated)
 	`);
-  const info = stmt.run({ ...input, last_updated: new Date().toISOString() });
+  const info = stmt.run({ ...input, last_updated: todayNZ() });
   return Number(info.lastInsertRowid);
 }
 
@@ -70,7 +71,7 @@ export function updateAgreement(id: number, input: AgreementInput): void {
 			last_updated = @last_updated
 		WHERE id = @id
 	`,
-  ).run({ ...input, id, last_updated: new Date().toISOString() });
+  ).run({ ...input, id, last_updated: todayNZ() });
 }
 
 export function deleteAgreement(id: number): void {
@@ -111,8 +112,8 @@ export function importAgreements(
   let imported = 0;
   const tx = db.transaction((rs: AgreementInput[]) => {
     for (const r of rs) {
-      // If the imported row doesn't include a last_updated value, set it to now.
-      if (!r.last_updated) r.last_updated = new Date().toISOString();
+      // If the imported row doesn't include a last_updated value, set it to today.
+      if (!r.last_updated) r.last_updated = todayNZ();
       const info = stmt.run(r);
       imported += Number(info.changes);
     }

@@ -1,13 +1,16 @@
-import Database from 'better-sqlite3';
-import { existsSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import Database from "better-sqlite3";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { parseCsvBuffer } from "./csv.js";
+import { autoMap, applyMapping } from "$lib/import";
+import { validateAgreement, todayNZ } from "$lib/agreement";
 
-const DB_PATH = process.env.DATABASE_PATH ?? 'data/agreements.db';
+const DB_PATH = process.env.DATABASE_PATH ?? "data/agreements.db";
 
 mkdirSync(dirname(DB_PATH), { recursive: true });
 
 export const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
+db.pragma("journal_mode = WAL");
 
 db.exec(`
 	CREATE TABLE IF NOT EXISTS agreements (
@@ -28,38 +31,42 @@ db.exec(`
 		ON agreements (employer, region, industry);
 `);
 
-seedIfEmpty();
+await seedIfEmpty();
 
-/** Insert a handful of sample rows on first run so the UI isn't empty. */
-function seedIfEmpty() {
-	const { n } = db.prepare('SELECT COUNT(*) AS n FROM agreements').get() as { n: number };
-	if (n > 0) return;
+/** Seed the database from data/seed.csv on first run. */
+async function seedIfEmpty() {
+  const { n } = db.prepare("SELECT COUNT(*) AS n FROM agreements").get() as {
+    n: number;
+  };
+  if (n > 0) return;
 
-	
+  const seedPath = join(dirname(DB_PATH), "seed.csv");
+  if (!existsSync(seedPath)) return;
 
-	const now = new Date().toISOString();
-	const iso = (daysFromNow: number) => {
-		const d = new Date();
-		d.setDate(d.getDate() + daysFromNow);
-		return d.toISOString().slice(0, 10);
-	};
+  const buffer = readFileSync(seedPath);
+  const rawRows = await parseCsvBuffer(buffer);
+  if (rawRows.length === 0) return;
 
-	const rows = [
-		['Auckland City Hospital', 'Healthcare', 'Auckland', iso(30), 'In Bargaining', 'Mere Wikaira', 'mere.wikaira@etu.nz', 1200, 'High priority renewal.'],
-		['Wellington Bus Co', 'Transport', 'Wellington', iso(75), 'Active', 'Tane Heke', 'tane.h@etu.nz', 340, ''],
-		['Christchurch Cleaners Ltd', 'Property Services', 'Canterbury', iso(120), 'Active', 'Sina Faleolo', 'sina.f@etu.nz', 210, 'Awaiting member meeting.'],
-		['Dunedin Aged Care', 'Healthcare', 'Otago', iso(-10), 'Expired', 'Mere Wikaira', 'mere.wikaira@etu.nz', 95, 'Expired — follow up urgently.'],
-		['Hamilton Manufacturing', 'Manufacturing', 'Waikato', iso(200), 'Active', 'Raj Patel', 'raj.patel@etu.nz', 560, ''],
-		['Tauranga Port Services', 'Transport', 'Bay of Plenty', iso(45), 'In Bargaining', 'Tane Heke', 'tane.h@etu.nz', 180, 'Members balloting next month.']
-	];
+  const mapping = autoMap(Object.keys(rawRows[0]));
+  const mappedRows = applyMapping(rawRows, mapping);
 
-	const insert = db.prepare(`
+  const rowsToInsert = mappedRows
+    .map((row) => validateAgreement(row))
+    .filter((result) => Object.keys(result.errors).length === 0)
+    .map((result) => result.values);
+
+  const insert = db.prepare(`
 		INSERT INTO agreements
 			(employer, industry, region, expiry_date, status, organiser_name, organiser_email, estimated_members, notes, last_updated)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (@employer, @industry, @region, @expiry_date, @status, @organiser_name, @organiser_email, @estimated_members, @notes, @last_updated)
 	`);
-	const tx = db.transaction(() => {
-		for (const r of rows) insert.run(...r, now);
-	});
-	tx();
+  const tx = db.transaction((rows: typeof rowsToInsert) => {
+    for (const row of rows) {
+      insert.run({
+        ...row,
+        last_updated: row.last_updated || todayNZ(),
+      });
+    }
+  });
+  tx(rowsToInsert);
 }

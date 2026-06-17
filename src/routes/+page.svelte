@@ -54,9 +54,11 @@
 	}
 </script>
 
-<ExpiringSoonCard items={expiringSoon} />
-
 <FilterBar filters={data.filters} options={data.options} onAdd={openCreate} />
+
+{#if expiringSoon.length > 0}
+	<ExpiringSoonCard items={expiringSoon} />
+{/if}
 
 <AgreementsTable agreements={data.agreements} onEdit={openEdit} />
 
