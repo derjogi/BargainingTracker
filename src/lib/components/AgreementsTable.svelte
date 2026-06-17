@@ -25,6 +25,7 @@
 				<th class="px-4 py-3">Status</th>
 				<th class="px-4 py-3">Organiser</th>
 				<th class="px-4 py-3 text-right">Members</th>
+				<th class="px-4 py-3">Last Updated</th>
 				<th class="px-4 py-3 text-right">Actions</th>
 			</tr>
 		</thead>
@@ -37,7 +38,7 @@
 					<td class="px-4 py-3 text-slate-600">{a.region}</td>
 					<td class="px-4 py-3">
 						<div class="flex items-center gap-2">
-							<span>{a.expiry_date}</span>
+							<span>{new Date(a.expiry_date).toLocaleDateString()}</span>
 							<span class="rounded-full px-2 py-0.5 text-xs font-medium {badge.cls}">{badge.text}</span>
 						</div>
 					</td>
@@ -49,6 +50,7 @@
 						</a>
 					</td>
 					<td class="px-4 py-3 text-right text-slate-600">{fmtMembers(a.estimated_members)}</td>
+					<td class="px-4 py-3 text-slate-600">{new Date(a.last_updated).toLocaleDateString()}</td>
 					<td class="px-4 py-3">
 						<div class="flex justify-end gap-2">
 							<button

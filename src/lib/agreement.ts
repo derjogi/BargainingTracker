@@ -13,18 +13,18 @@ export interface Agreement {
   employer: string;
   industry: string;
   region: string;
-  expiry_date: string; // ISO YYYY-MM-DD
+  expiry_date: string; // YYYY-MM-DD (always normalized to this format)
   status: Status;
   organiser_name: string;
   organiser_email: string;
   estimated_members: number | null;
   notes: string;
-  last_updated: string; // ISO datetime
+  last_updated: string; // YYYY-MM-DD (always normalized to this format)
 }
 
-/** Omit ID (they're generated automatically) 
+/** Omit ID (they're generated automatically)
  *  Theoretically the same for last_updated, but CSV imports might provide last_updated fields.
-*/
+ */
 export type AgreementInput = Omit<Agreement, "id">;
 
 export type ImportRowErrors = Partial<Record<keyof AgreementInput, string>>;
@@ -39,10 +39,20 @@ export function todayNZ(): string {
   }).format(new Date());
 }
 
-/** Whole days from today (NZ) until the given ISO date. Negative if already expired. */
+function asUTC(isoDate: string): number {
+  const parts = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!parts) return NaN;
+  const year = Number(parts[1]);
+  const month = Number(parts[2]) - 1;
+  const day = Number(parts[3]);
+  return Date.UTC(year, month, day);
+}
+
+/** Whole days from now until the given ISO date. Negative if already expired. */
 export function daysUntil(isoDate: string): number {
-  const today = new Date(`${todayNZ()}T00:00:00Z`).getTime();
-  const target = new Date(`${isoDate}T00:00:00Z`).getTime();
+  const today = asUTC(todayNZ());
+  const target = asUTC(isoDate);
+  if (Number.isNaN(today) || Number.isNaN(target)) return NaN;
   return Math.round((target - today) / 86_400_000);
 }
 
@@ -54,6 +64,24 @@ export function isExpiringSoon(isoDate: string): boolean {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Convert any date format to YYYY-MM-DD, or return null if invalid. */
+export function normalizeDate(input: string): string | null {
+  if (!input) return null;
+
+  // If already in YYYY-MM-DD format, return as-is
+  if (DATE_RE.test(input)) return input;
+
+  // Try parsing the date
+  const parsed = new Date(input);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  // Format as YYYY-MM-DD using UTC to avoid timezone issues
+  const year = parsed.getUTCFullYear();
+  const month = String(parsed.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(parsed.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 export type ValidationErrors = Partial<Record<keyof AgreementInput, string>>;
 
@@ -68,31 +96,35 @@ export function validateAgreement(raw: Record<string, unknown>): {
   const employer = str(raw.employer);
   const industry = str(raw.industry);
   const region = str(raw.region);
-  const expiry_date = str(raw.expiry_date);
-  const statusRaw = str(raw.status);
+  const expiry_date_raw = str(raw.expiry_date);
+  const status_raw = str(raw.status);
   const organiser_name = str(raw.organiser_name);
   const organiser_email = str(raw.organiser_email);
-  const membersRaw = str(raw.estimated_members);
+  const members_raw = str(raw.estimated_members);
   const notes = str(raw.notes);
-  const last_updated = str(raw.last_updated);
+  const last_updated_raw = str(raw.last_updated);
 
   if (!employer) errors.employer = "Employer is required.";
   if (!industry) errors.industry = "Industry is required.";
   if (!region) errors.region = "Region is required.";
 
-  if (!expiry_date) {
+  let expiry_date = "";
+  if (!expiry_date_raw) {
     errors.expiry_date = "Expiry date is required.";
-  } else if (
-    !DATE_RE.test(expiry_date) ||
-    Number.isNaN(Date.parse(expiry_date))
-  ) {
-    errors.expiry_date = "Expiry date must be a valid date (YYYY-MM-DD).";
+  } else {
+    const normalized = normalizeDate(expiry_date_raw);
+    if (!normalized) {
+      errors.expiry_date =
+        "Expiry date must be a valid date (YYYY-MM-DD or other common format).";
+    } else {
+      expiry_date = normalized;
+    }
   }
 
-  const status = STATUSES.includes(statusRaw as Status)
-    ? (statusRaw as Status)
+  const status = STATUSES.includes(status_raw as Status)
+    ? (status_raw as Status)
     : ("" as Status);
-  if (!statusRaw) errors.status = "Status is required.";
+  if (!status_raw) errors.status = "Status is required.";
   else if (!status) errors.status = "Status is invalid.";
 
   if (!organiser_name) errors.organiser_name = "Organiser name is required.";
@@ -102,18 +134,22 @@ export function validateAgreement(raw: Record<string, unknown>): {
     errors.organiser_email = "Organiser email is invalid.";
 
   let estimated_members: number | null = null;
-  if (membersRaw) {
-    const n = Number(membersRaw);
+  if (members_raw) {
+    const n = Number(members_raw);
     if (!Number.isInteger(n) || n < 0)
       errors.estimated_members = "Members must be a whole number ≥ 0.";
     else estimated_members = n;
   }
 
-  if (
-    last_updated &&
-    (!DATE_RE.test(last_updated) || Number.isNaN(Date.parse(last_updated)))
-  ) {
-		errors.last_updated = "Last updated must be a valid date (YYYY-MM-DD)";
+  let last_updated = "";
+  if (last_updated_raw) {
+    const normalized = normalizeDate(last_updated_raw);
+    if (!normalized) {
+      errors.last_updated =
+        "Last updated must be a valid date (YYYY-MM-DD or other common format).";
+    } else {
+      last_updated = normalized;
+    }
   }
 
   return {
@@ -122,7 +158,7 @@ export function validateAgreement(raw: Record<string, unknown>): {
       industry,
       region,
       expiry_date,
-      status: status || (statusRaw as Status),
+      status: status || (status_raw as Status),
       organiser_name,
       organiser_email,
       estimated_members,
