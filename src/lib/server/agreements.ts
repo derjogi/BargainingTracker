@@ -1,4 +1,4 @@
-import type { Agreement, AgreementInput, ImportRowInput } from '$lib/agreement';
+import type { Agreement, AgreementInput } from '$lib/agreement';
 import { db } from './db';
 
 export interface AgreementFilters {
@@ -74,17 +74,40 @@ export function deleteAgreement(id: number): void {
 }
 
 /** Bulk-insert imported rows in a single transaction. Uses each row's own last_updated. */
-export function importAgreements(rows: ImportRowInput[]): number {
-	const stmt = db.prepare(`
-		INSERT INTO agreements
-			(employer, industry, region, expiry_date, status, organiser_name, organiser_email, estimated_members, notes, last_updated)
-		VALUES (@employer, @industry, @region, @expiry_date, @status, @organiser_name, @organiser_email, @estimated_members, @notes, @last_updated)
-	`);
-	const tx = db.transaction((rs: ImportRowInput[]) => {
-		for (const r of rs) stmt.run(r);
+export type DuplicateMode = 'update' | 'ignore';
+
+export function importAgreements(rows: AgreementInput[], mode: DuplicateMode = 'update'): number {
+	const sql =
+		mode === 'ignore'
+			? `
+			INSERT OR IGNORE INTO agreements
+				(employer, industry, region, expiry_date, status, organiser_name, organiser_email, estimated_members, notes, last_updated)
+			VALUES (@employer, @industry, @region, @expiry_date, @status, @organiser_name, @organiser_email, @estimated_members, @notes, @last_updated)
+		`
+			: `
+			INSERT INTO agreements
+				(employer, industry, region, expiry_date, status, organiser_name, organiser_email, estimated_members, notes, last_updated)
+			VALUES (@employer, @industry, @region, @expiry_date, @status, @organiser_name, @organiser_email, @estimated_members, @notes, @last_updated)
+			ON CONFLICT(employer, region, industry) DO UPDATE SET
+				expiry_date = excluded.expiry_date,
+				status = excluded.status,
+				organiser_name = excluded.organiser_name,
+				organiser_email = excluded.organiser_email,
+				estimated_members = excluded.estimated_members,
+				notes = excluded.notes,
+				last_updated = excluded.last_updated
+		`;
+
+	const stmt = db.prepare(sql);
+	let imported = 0;
+	const tx = db.transaction((rs: AgreementInput[]) => {
+		for (const r of rs) {
+			const info = stmt.run(r);
+			imported += Number(info.changes);
+		}
 	});
 	tx(rows);
-	return rows.length;
+	return imported;
 }
 
 /** Distinct values for building filter dropdowns. */

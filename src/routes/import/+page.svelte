@@ -17,6 +17,7 @@
 	// Below that we create a preview (Step 3), and once all errors are resolved the user can import them.
 	let parsed = $state<Record<string, string>[] | null>(null);
 	let mapping = $state<Mapping | null>(null);
+	let duplicateMode = $state<'update' | 'ignore'>('update');
 	let fileName = $state('');
 	let parseError = $state<string | null>(null);
 
@@ -221,8 +222,24 @@
 				<p class="mt-3 text-sm text-rose-600">{result.formError}</p>
 			{/if}
 
+			<div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+				<p class="font-semibold text-slate-700">Existing record handling</p>
+				<p class="mt-1 text-slate-500">Choose what happens when imported rows match an existing employer-region-industry combination.</p>
+				<div class="mt-3 space-y-2">
+					<label class="flex items-center gap-2">
+						<input type="radio" name="duplicateMode" value="update" bind:group={duplicateMode} />
+						<span>Update existing rows</span>
+					</label>
+					<label class="flex items-center gap-2">
+						<input type="radio" name="duplicateMode" value="ignore" bind:group={duplicateMode} />
+						<span>Ignore duplicate rows</span>
+					</label>
+				</div>
+			</div>
+
 			<form method="POST" action="?/run" use:enhance={handleSubmit} class="mt-4">
 				<input type="hidden" name="payload" value={payloadJson} />
+				<input type="hidden" name="duplicateMode" value={duplicateMode} />
 				<button
 					disabled={!canImport}
 					class="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"

@@ -23,6 +23,9 @@ db.exec(`
 		notes             TEXT    NOT NULL DEFAULT '',
 		last_updated      TEXT    NOT NULL
 	);
+
+	CREATE UNIQUE INDEX IF NOT EXISTS agreements_unique_employer_region_industry
+		ON agreements (employer, region, industry);
 `);
 
 seedIfEmpty();

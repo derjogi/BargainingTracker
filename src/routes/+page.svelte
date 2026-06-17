@@ -19,7 +19,8 @@
 		organiser_name: '',
 		organiser_email: '',
 		estimated_members: null,
-		notes: ''
+		notes: '',
+		last_updated: ''
 	};
 
 	let modalOpen = $state(false);
@@ -46,7 +47,8 @@
 			organiser_name: a.organiser_name,
 			organiser_email: a.organiser_email,
 			estimated_members: a.estimated_members,
-			notes: a.notes
+			notes: a.notes,
+			last_updated: a.last_updated
 		};
 		modalOpen = true;
 	}
